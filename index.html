@@ -25,41 +25,98 @@ canvas{display:block}
 <button class="b" id="load" style="right:18vw;bottom:8vh">NẠP</button>
 <button class="b" id="swap" style="right:31vw;bottom:8vh">SÚNG</button>
 <div id="menu"><h1>TRẬN NÚI ĐÁ</h1><input id="name" placeholder="Tên của bạn" maxlength="12"><button id="go">Vào trận (bật mic)</button></div>
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 const $=i=>document.getElementById(i),T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z);
-const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.shadowMap.enabled=true;document.body.prepend(R.domElement);
+T.ColorManagement.legacyMode=false;
+// vân bề mặt tự sinh từ nhiễu
+function tex(rep,lo){const N=256,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d');x.fillStyle='#bbb';x.fillRect(0,0,N,N);
+ for(const [n,r,a] of [[60,40,.18],[500,10,.2],[5000,2.5,.3],[9000,1,.4]])for(let i=0;i<n;i++){const v=lo+Math.random()*(255-lo)|0;x.fillStyle=`rgba(${v},${v},${v},${a})`;const px=Math.random()*N,py=Math.random()*N;x.beginPath();x.ellipse(px,py,r*(.4+Math.random()),r*(.3+Math.random()*.7),Math.random()*3,0,7);x.fill()}
+ const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(...rep);t.anisotropy=8;t.encoding=T.sRGBEncoding;return t}
+const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.15;document.body.prepend(R.domElement);
 const S=new T.Scene();S.background=new T.Color(0xc79a74);S.fog=new T.Fog(0xc79a74,25,130);
 const C=new T.PerspectiveCamera(70,1,.05,300);C.rotation.order='YXZ';S.add(C);
 function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}size();onresize=size;
 S.add(new T.HemisphereLight(0xffe2c0,0x40362c,.75));
 const sun=new T.DirectionalLight(0xffb870,1.1);sun.position.set(-40,35,20);sun.castShadow=true;
 Object.assign(sun.shadow.camera,{left:-60,right:60,top:60,bottom:-60});sun.shadow.mapSize.set(2048,2048);S.add(sun);
+{const c=document.createElement('canvas');c.width=1024;c.height=512;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,512);
+ [[0,'#2e4666'],[.3,'#7d8798'],[.43,'#d9a472'],[.5,'#c79a74'],[1,'#c79a74']].forEach(a=>g.addColorStop(...a));x.fillStyle=g;x.fillRect(0,0,1024,512);
+ for(let i=0;i<900;i++){const cx=Math.random()*1024,cy=40+Math.random()*180,r=8+Math.random()*30,q=x.createRadialGradient(cx,cy,0,cx,cy,r);q.addColorStop(0,cy>140?'rgba(255,196,145,.2)':'rgba(215,205,205,.13)');q.addColorStop(1,'rgba(255,200,160,0)');x.save();x.translate(cx,cy);x.scale(2.8,.6);x.translate(-cx,-cy);x.fillStyle=q;x.fillRect(cx-r,cy-r,r*2,r*2);x.restore()}
+ const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;S.add(new T.Mesh(new T.SphereGeometry(250,32,16),new T.MeshBasicMaterial({map:t,side:T.BackSide,fog:false,toneMapped:false})))}
 function mesh(g,c,x,y,z,p=S){const m=new T.Mesh(g,new T.MeshStandardMaterial({color:c,roughness:.95,flatShading:true}));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
 const box=(w,h,d,c,x,y,z,p)=>mesh(new T.BoxGeometry(w,h,d),c,x,y,z,p);
-mesh(new T.PlaneGeometry(200,200),0x7d6a4f,0,0,0).rotation.x=-Math.PI/2;
-box(8,.04,110,0x45423d,0,.02,0);
+function skin(m,t,b){m.material.map=t;m.material.bumpMap=t;m.material.bumpScale=b;m.material.flatShading=false;return m}
+skin(mesh(new T.PlaneGeometry(200,200),0x9a825c,0,0,0),tex([40,40],40),.08).rotation.x=-Math.PI/2;
+skin(box(8,.04,110,0x5c5852,0,.02,0),tex([2,28],70),.02);
+const rockTex=tex([3,2],30),leafTex=tex([2,2],0);
 // bản đồ sinh cố định để mọi máy giống nhau
 let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
 const rocks=[];
-function rock(x,z,r){const m=mesh(new T.DodecahedronGeometry(r,1),[0x9b8a72,0x857660,0xab9a80][rnd()*3|0],x,r*.35,z);m.rotation.set(rnd()*3,rnd()*3,rnd()*3);m.scale.y=.6+rnd()*.7;rocks.push({x,z,r:r*.85,m})}
+function rock(x,z,r){const G=new T.IcosahedronGeometry(r,4),p=G.attributes.position,v=V(),k=rnd()*9;
+ for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const f=3.2/r,n=Math.sin(v.x*f+k)*Math.sin(v.y*f*1.3+k)*Math.sin(v.z*f+k*2),d=Math.sin(v.x*f*3+v.z*f*2)*Math.sin(v.y*f*3+k);v.multiplyScalar(1+n*.28+d*.09);p.setXYZ(i,v.x,v.y,v.z)}
+ G.computeVertexNormals();const m=skin(mesh(G,[0xc0ad8e,0xa8957a,0xcfbb9a][rnd()*3|0],x,r*.35,z),rockTex,.25);m.rotation.set(rnd()*3,rnd()*3,rnd()*3);m.scale.y=.6+rnd()*.7;rocks.push({x,z,r:r*.85,m})}
 for(let i=0;i<55;i++){const x=(rnd()<.5?-1:1)*(6+rnd()*30),z=rnd()*90-45;rock(x,z,1+rnd()*2.2)}
 for(let z=-60;z<=60;z+=6){rock(-42,z,6+rnd()*3);rock(42,z,6+rnd()*3)}
 for(let x=-36;x<=36;x+=8){rock(x,-58,6);rock(x,58,6)}
-for(let i=0;i<70;i++){const x=(rnd()<.5?-1:1)*(5+rnd()*32),z=rnd()*96-48;box(.3,2.4,.3,0x4d3826,x,1.2,z);for(let k=0;k<3;k++)mesh(new T.IcosahedronGeometry(1+rnd()*.6,0),0x4f5c2f,x+rnd()-.5,2.6+rnd(),z+rnd()-.5)}
+for(let i=0;i<70;i++){const x=(rnd()<.5?-1:1)*(5+rnd()*32),z=rnd()*96-48;box(.3,2.4,.3,0x4d3826,x,1.2,z);for(let k=0;k<5;k++)skin(mesh(new T.IcosahedronGeometry(.8+rnd()*.6,2),0x66753a,x+rnd()*2-1,2.4+rnd()*1.4,z+rnd()*2-1),leafTex,.5)}
+{const g=new T.ConeGeometry(.05,.5,3),I=new T.InstancedMesh(g,new T.MeshStandardMaterial({color:0x8c8445}),4000),o=new T.Object3D();for(let i=0;i<4000;i+=5){const x=(Math.random()<.5?-1:1)*(4.2+Math.random()*30),z=Math.random()*100-50;for(let j=0;j<5;j++){o.position.set(x+Math.random()*.4,.18,z+Math.random()*.4);o.rotation.set(Math.random()-.5,0,Math.random()-.5);o.scale.setScalar(.5+Math.random());o.updateMatrix();I.setMatrixAt(i+j,o.matrix)}}S.add(I)}
 // súng
 const guns=[{n:'Súng trường',max:30,a:30,rate:.11,zoom:48},{n:'Súng ngắm',max:5,a:5,rate:1.2,zoom:14}];
 const gun=new T.Group();C.add(gun);
 box(.09,.13,.55,0x262624,0,0,0,gun);box(.04,.04,.5,0x111111,0,.02,-.5,gun);box(.07,.2,.09,0x1c1c1a,0,-.15,-.05,gun);
 box(.1,.12,.28,0x8a5f43,.01,-.1,.2,gun);box(.11,.1,.14,0x5a5c3c,-.03,-.09,-.22,gun);
 const sight=box(.08,.09,.14,0x151515,0,.12,0,gun);
+gun.children.forEach(m=>{m.material.metalness=.5;m.material.roughness=.45});
+const cyl=(r,l,c,x,y,z,p)=>{const m=mesh(new T.CylinderGeometry(r,r*1.15,l,12),c,x,y,z,p);m.rotation.x=Math.PI/2;m.material.flatShading=false;return m};
+cyl(.022,.35,0x222222,0,.02,-.85,gun);cyl(.042,.22,0x1d1d1d,0,-.005,-.34,gun);
+for(const [x,y,z,rx,ry] of [[.09,-.2,.18,-.35,.3],[-.14,-.19,-.14,-.25,-.7]]){const a=new T.Group();a.position.set(x,y,z);a.rotation.set(rx,ry,0);gun.add(a);cyl(.055,.4,0x56603f,0,-.02,.22,a);mesh(new T.SphereGeometry(.058,12,8),0x2b2620,0,0,0,a)}
+sight.visible=false;const flash=new T.PointLight(0xffc060,0,8);flash.position.set(0,0,-1);gun.add(flash);
+// --- mô hình thật ---
+const L=new T.GLTFLoader(),load=u=>new Promise((ok,no)=>L.load(u,ok,undefined,no));
+// xoay tay (vai -> khuỷu -> bàn tay) tới điểm cần cầm
+function aimBone(b,child,to){b.updateWorldMatrix(true,true);const p=b.getWorldPosition(V()),d=new T.Quaternion().setFromUnitVectors(child.getWorldPosition(V()).sub(p).normalize(),to.clone().sub(p).normalize()),w=b.getWorldQuaternion(new T.Quaternion()).premultiply(d);b.quaternion.copy(b.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(w))}
+function ik(root,side,target,pole){const B=n=>root.getObjectByName('mixamorig'+side+n),u=B('Arm'),f=B('ForeArm'),h=B('Hand');root.updateWorldMatrix(true,true);
+ const s=u.getWorldPosition(V()),e=f.getWorldPosition(V()),l1=s.distanceTo(e),l2=e.distanceTo(h.getWorldPosition(V())),dir=target.clone().sub(s),d=Math.min(dir.length(),(l1+l2)*.99);dir.normalize();
+ const x=(l1*l1-l2*l2+d*d)/(2*d),n=pole.clone().addScaledVector(dir,-pole.dot(dir)).normalize(),el=s.clone().addScaledVector(dir,x).addScaledVector(n,Math.sqrt(Math.max(0,l1*l1-x*x)));
+ aimBone(u,f,el);aimBone(f,h,target)}
+// chỉ giữ tam giác thuộc cánh tay cho góc nhìn người chơi
+function armsOnly(m){const G=m.geometry.clone(),I=G.index,J=G.attributes.skinIndex,W=G.attributes.skinWeight,keep=[];
+ const arm=i=>{let k=0;for(let c=1;c<4;c++)if(W.array[i*4+c]>W.array[i*4+k])k=c;return /(Fore)?Arm|Hand/.test(m.skeleton.bones[J.array[i*4+k]].name)};
+ for(let i=0;i<I.count;i+=3){const t=[I.getX(i),I.getX(i+1),I.getX(i+2)];if(t.every(arm))keep.push(...t)}G.setIndex(keep);m.geometry=G}
+load('soldier.glb').then(f=>{const r=f.scene,rest=V(.22,-.23,-.5);
+ r.traverse(m=>{if(m.isSkinnedMesh){if(/visor/i.test(m.name))m.visible=false;else armsOnly(m);m.frustumCulled=false}});
+ gun.children.filter(c=>c.isGroup).forEach(c=>c.visible=false);
+ for(const [side,sh,hand,pole] of [['Right',V(.34,-.42,-.06),V(.23,-.33,-.45),V(1,-1,0)],['Left',V(0,-.42,-.38),V(.19,-.28,-.79),V(-1,-1,0)]]){
+  const u=r.getObjectByName('mixamorig'+side+'Arm');r.updateWorldMatrix(true,true);u.position.copy(u.parent.worldToLocal(sh.sub(rest)));ik(r,side,hand.sub(rest),pole)}
+ gun.add(r)}).catch(()=>{});
+// M16: tự xoay theo vị trí nòng và hộp đạn
+let rifle;const rifleReady=load('m16.glb').then(f=>{const m=f.scene,w=new T.Group();w.add(m);
+ const box3=o=>new T.Box3().setFromObject(o),find=re=>{let r;m.traverse(o=>{if(!r&&re.test(o.name))r=o});return box3(r).getCenter(V())};
+ let size=box3(m).getSize(V()),c=box3(m).getCenter(V());
+ const fwd=find(/BARREL/).sub(c),ax=['x','y','z'].reduce((a,b)=>size[a]>size[b]?a:b),F=V();F[ax]=Math.sign(fwd[ax]);
+ const down=find(/MAGAZINE/).sub(c);down.addScaledVector(F,-down.dot(F));const ay=['x','y','z'].reduce((a,b)=>Math.abs(down[a])>Math.abs(down[b])?a:b),U=V();U[ay]=-Math.sign(down[ay]);
+ const M=new T.Matrix4().makeBasis(V().crossVectors(U,F.clone().negate()),U,F.clone().negate()).invert(),k=.9/size[ax];
+ m.applyMatrix4(M);m.position.sub(box3(m).getCenter(V()));w.scale.setScalar(k);rifle=w;
+ const mine=w.clone();mine.position.set(0,-.01,-.2);
+ gun.children.filter(o=>o.isMesh&&o!==sight).forEach(o=>o.visible=false);gun.add(mine)}).catch(()=>{});
+// cây và nhà sàn
+for(const [url,h,list,rad] of [['tree.glb',6,Array.from({length:28},(_,i)=>[(i%2?1:-1)*(5.5+i*7%26),-46+i*31%92]),.35],['hut.glb',4.5,[[-14,-20],[15,18],[-18,26],[19,-30]],2.2]])
+ load(url).then(f=>{const s=f.scene,b=new T.Box3().setFromObject(s),k=h/b.getSize(V()).y;
+  for(const [x,z] of list){const o=s.clone();o.scale.setScalar(k);o.position.set(x,-b.min.y*k,z);o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true}});S.add(o);rocks.push({x,z,r:rad,m:o})}}).catch(()=>{});
 let me,team=0,hp=100,cur=0,cool=0,reload=0,firing=false,aim=false,vy=0,alive=true,score=[0,0],yaw=0,pitch=0,mv={x:0,y:0},stream;
 const pos=V(0,0,45),O={};
 function spawn(){pos.set(Math.random()*6-3,0,team?-45:45);yaw=team?Math.PI:0;pitch=0;hp=100;alive=true;guns.forEach(g=>g.a=g.max);reload=0}
 function soldier(p){const g=new T.Group(),c=p.team?0x9a3b2f:0x2f5f8a;
  box(.6,.75,.35,c,0,1.1,0,g);mesh(new T.SphereGeometry(.2,10,8),0xc69a78,0,1.68,0,g);mesh(new T.SphereGeometry(.23,10,8,0,7,0,1.6),0x3d422b,0,1.73,0,g);
  box(.22,.72,.25,0x3d422b,-.16,.36,0,g);box(.22,.72,.25,0x3d422b,.16,.36,0,g);box(.08,.1,.8,0x151515,.22,1.2,-.35,g);
- S.add(g);g.position.y=-9;O[p.id]={...p,g,dead:false}}
+ S.add(g);g.position.y=-9;const q=O[p.id]={...p,g,dead:false};
+ load('soldier.glb').then(async f=>{await rifleReady;
+  g.children.forEach(m=>m.visible=false);
+  f.scene.traverse(m=>{if(m.isMesh){m.castShadow=true;m.frustumCulled=false;m.material.color.set(p.team?0xffa090:0xa0c0ff)}});g.add(f.scene);q.body=f.scene;
+  if(rifle){const r=rifle.clone();r.position.set(.12,1.33,-.35);g.add(r)}
+  q.mix=new T.AnimationMixer(f.scene);const a=n=>q.mix.clipAction(T.AnimationClip.findByName(f.animations,n));q.idle=a('Idle');q.run=a('Run');q.idle.play();q.run.play();q.w=0}).catch(()=>{})}
 const post=m=>fetch('/msg',{method:'POST',body:JSON.stringify({...m,id:me})}).catch(()=>{});
 // mic: WebRTC nối thẳng giữa các máy
 const pcs={};
@@ -83,7 +140,7 @@ function on(e){const m=JSON.parse(e.data);
 let ac;
 function shoot(){const g=guns[cur];if(!alive||cool>0||reload>0)return;if(!g.a){reload=2;return}g.a--;cool=g.rate;
  const o=ac.createOscillator(),v=ac.createGain();o.type='sawtooth';o.frequency.setValueAtTime(cur?90:160,ac.currentTime);v.gain.setValueAtTime(.2,ac.currentTime);v.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.12);o.connect(v).connect(ac.destination);o.start();o.stop(ac.currentTime+.12);
- gun.position.z+=.07;const d=V(0,0,-1).applyQuaternion(C.quaternion);
+ gun.position.z+=.07;flash.intensity=3;const d=V(0,0,-1).applyQuaternion(C.quaternion);
  if(!aim){d.x+=(Math.random()-.5)*.025;d.y+=(Math.random()-.5)*.025;d.normalize()}
  const ray=new T.Raycaster(C.position,d);const wall=ray.intersectObjects(rocks.map(r=>r.m))[0];let best=wall?wall.distance:200,hit;
  for(const id in O){const q=O[id];if(q.dead||q.team===team)continue;const h=ray.intersectObject(q.g,true)[0];if(h&&h.distance<best){best=h.distance;hit=id}}
@@ -93,7 +150,7 @@ const tap=(id,f)=>$(id).onpointerdown=e=>{e.preventDefault();f()};
 $('fire').onpointerdown=e=>{firing=true;look(e,$('fire'))};
 ['pointerup','pointercancel'].forEach(n=>$('fire').addEventListener(n,()=>firing=false));
 tap('aim',()=>setAim(!aim));tap('jump',()=>{if(!pos.y)vy=5});tap('load',()=>{if(guns[cur].a<guns[cur].max)reload=2});
-tap('swap',()=>{cur^=1;reload=0;setAim(false);sight.scale.set(1,1,cur?2.6:1)});
+tap('swap',()=>{cur^=1;reload=0;setAim(false);sight.visible=!!cur;sight.scale.set(1,1,cur?2.6:1)});
 function look(e,el){el.setPointerCapture(e.pointerId);let x=e.clientX,y=e.clientY;el.onpointermove=m=>{if(!el.hasPointerCapture(m.pointerId))return;const k=aim?.0015*(cur?.4:1):.005;yaw-=(m.clientX-x)*k;pitch=Math.max(-1.3,Math.min(1.3,pitch-(m.clientY-y)*k));x=m.clientX;y=m.clientY}}
 R.domElement.onpointerdown=e=>look(e,R.domElement);
 const joy=$('joy');
@@ -107,7 +164,7 @@ $('go').onclick=async()=>{$('go').disabled=true;ac=new AudioContext();
  new EventSource('/join?name='+encodeURIComponent($('name').value)).onmessage=on;
  setInterval(()=>me&&post({t:'pos',d:[pos.x,pos.y,pos.z,yaw]}),100)};
 let last=0;
-R.setAnimationLoop(t=>{const dt=Math.min((t-last)/1000,.05);last=t;cool-=dt;
+R.setAnimationLoop(t=>{const dt=Math.min((t-last)/1000,.05);last=t;cool-=dt;flash.intensity*=.6;
  if(reload>0){reload-=dt;if(reload<=0)guns[cur].a=guns[cur].max}
  if(alive){let x=mv.x+(keys.KeyD?1:0)-(keys.KeyA?1:0),y=mv.y+(keys.KeyS?1:0)-(keys.KeyW?1:0);const sp=(aim?2.5:6)*dt;
   pos.x+=(x*Math.cos(yaw)+y*Math.sin(yaw))*sp;pos.z+=(y*Math.cos(yaw)-x*Math.sin(yaw))*sp;
@@ -118,6 +175,6 @@ R.setAnimationLoop(t=>{const dt=Math.min((t-last)/1000,.05);last=t;cool-=dt;
  C.position.set(pos.x,pos.y+(alive?1.65:.4),pos.z);C.rotation.set(pitch,yaw,0);
  const gx=aim?0:.22,gy=aim?-.14:-.23,walk=Math.hypot(mv.x,mv.y)&&!aim?Math.sin(t/90)*.012:0;
  gun.position.x+=(gx-gun.position.x)*.25;gun.position.y+=(gy+walk-gun.position.y)*.25;gun.position.z+=(-.5-gun.position.z)*.2;
- for(const id in O){const q=O[id];if(!q.to)continue;q.g.position.lerp(V(...q.to.slice(0,3)),.3);q.g.rotation.set(0,q.to[3],q.dead?1.57:0)}
+ for(const id in O){const q=O[id];if(!q.to)continue;const n=V(...q.to.slice(0,3));if(q.mix){const mv1=Math.hypot(n.x-q.g.position.x,n.z-q.g.position.z)>.12?1:0;q.w+=(mv1-q.w)*.15;q.run.setEffectiveWeight(q.w);q.idle.setEffectiveWeight(1-q.w);if(!q.dead){q.mix.update(dt);q.g.updateWorldMatrix(true,true);const W=(x,y,z)=>q.g.localToWorld(V(x,y,z)),dirw=(x,y,z)=>W(x,y,z).sub(W(0,0,0));ik(q.body,'Right',W(.13,1.24,-.18),dirw(1,-1,0));ik(q.body,'Left',W(.08,1.28,-.55),dirw(-1,-1,0))}}q.g.position.lerp(n,.3);q.g.rotation.set(0,q.to[3],q.dead?1.57:0)}
  hud();R.render(S,C)});
 </script></body></html>

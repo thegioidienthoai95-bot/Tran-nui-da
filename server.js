@@ -12,6 +12,7 @@ http.createServer((req,res)=>{
   send(p,{t:'hi',id,team:p.team,score,peers:[...P].map(([i,q])=>({id:i,team:q.team,name:q.name}))});
   P.set(id,p);all({t:'new',id,team:p.team,name:p.name},id);
   req.on('close',()=>{P.delete(id);all({t:'bye',id})});
+ }else if(/^\/(soldier|m16|tree|hut)\.glb$/.test(u.pathname)){res.writeHead(200,{'Content-Type':'model/gltf-binary','Cache-Control':'max-age=3600'});fs.createReadStream(__dirname+u.pathname).on('error',()=>res.end()).pipe(res)
  }else if(u.pathname==='/msg'&&req.method==='POST'){
   let b='';req.on('data',d=>{b+=d;if(b.length>50000)req.destroy()});
   req.on('end',()=>{
